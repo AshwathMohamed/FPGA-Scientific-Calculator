@@ -1,0 +1,66 @@
+`timescale 1ns/1ps
+import calc_pkg::*;
+
+module scientific_calc_top (
+    input  logic        clk,
+    input  logic        rst_n,
+    
+    input  logic [5:0]  row_pins,
+    output logic [5:0]  col_pins,
+    
+    output logic [7:0]  lcd_data,
+    output logic        lcd_rs,
+    output logic        lcd_rw,
+    output logic        lcd_en
+);
+
+    logic [11:0] raw_key_signal;
+    logic        key_valid;
+    token_t      decoded_token;
+    logic        token_valid;
+    
+    logic        expr_complete;
+    q44_20_t     final_result;
+    logic        result_valid;
+
+    keypad_scanner_fsm u_keypad_scanner (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .row_pins   (row_pins),
+        .col_pins   (col_pins),
+        .raw_signal (raw_key_signal),
+        .valid      (key_valid)
+    );
+
+    decoder_module u_decoder (
+        .clk           (clk),
+        .rst_n         (rst_n),
+        .raw_signal    (raw_key_signal),
+        .valid_in      (key_valid),
+        .decoded_token (decoded_token),
+        .valid_out     (token_valid),
+        .is_equals     (expr_complete)
+    );
+
+    alu_core_fsm u_alu_core (
+        .clk           (clk),
+        .rst_n         (rst_n),
+        .token_in      (decoded_token),
+        .token_valid   (token_valid),
+        .start_eval    (expr_complete),
+        .final_result  (final_result),
+        .result_valid  (result_valid)
+    );
+
+    lcd_controller u_lcd_ctrl (
+        .clk          (clk),
+        .rst_n        (rst_n),
+        .result_data  (final_result),
+        .result_valid (result_valid),
+        .lcd_data     (lcd_data),
+        .lcd_rs       (lcd_rs),
+        .lcd_rw       (lcd_rw),
+        .lcd_en       (lcd_en)
+    );
+
+endmodule
